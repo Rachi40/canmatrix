@@ -1,0 +1,20 @@
+Title: csv, xls: sort the signals of CAN FD frames by start bit
+Repository: ebroecker/canmatrix, into development
+Branch: fix/sort-signals-after-bit-99
+
+---
+The csv and xls exports sort the signals of a frame by start bit, but they compare the start bits as text with two digits. In CAN FD frames with up to 512 bits, a signal at bit 104 comes before one at bit 16:
+
+```
+start bits 0, 16, 24, 104, 504 are written as 0, 104, 16, 24, 504
+```
+
+**What changes**
+
+Both exports use three digits, as xlsx already does. The order stays the same for all frames with signals below bit 100.
+
+**Tests**
+
+The new test checks the order in csv, xls and xlsx. It fails for csv and xls without the change. The whole test suite passes on Python 3.12.
+
+Assisted by Claude Code

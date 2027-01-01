@@ -1,0 +1,27 @@
+Title: eds: decode SDO frames that write an object
+Repository: ebroecker/canmatrix, into development
+Branch: fix/eds-sdo-write
+
+---
+The frame `SDO_receive` of an imported EDS file can't decode the requests that write an object:
+
+```python
+frame = matrix.frame_by_name("SDO_receive")
+frame.decode(bytearray([0x2B, 0x00, 0x20, 0x00, 0x01, 0x02, 0, 0]))  # write 0x0201 to object 0x2000
+# now:         only CCS = 1
+# this change: CCS = 1, IDX = 0x2000, and the value of the object
+```
+
+`IDX` has the multiplexer value 1, but its value range is 2 to 2. So index and value are only decoded if the client command is 2, which reads an object. A write has the command 1, and it is the only request that contains a value.
+
+**What changes**
+
+- The range of `IDX` in `SDO_receive` is 1 to 2, so writing and reading are both decoded. Read requests give the same result as before.
+- `IDX` is unsigned in both SDO frames. It contains the index and the sub-index, and with a sub-index above 0x7F the value was negative and no object was found.
+- A dbc export contains the same, as `SG_MUL_VAL_ 1536 IDX CCS 1-2;`.
+
+**Tests**
+
+The new test decodes a write request, a read request and its response, and a sub-index above 0x7F, directly and after a round trip through dbc. It fails without the change. The whole test suite passes on Python 3.12.
+
+Assisted by Claude Code

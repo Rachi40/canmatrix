@@ -1,0 +1,27 @@
+Title: xls, xlsx: keep the range of signals with a value table
+Repository: ebroecker/canmatrix, into development
+Branch: fix/excel-range-with-values
+
+---
+In the Excel formats, the names of a value table and the range of a signal share one column. If each value has its own row, the range is not in the sheet. This is always so in xls, and in xlsx if `canconvert` is called without `--xlsValuesInSeperateLines`.
+
+After loading such a file, the range is wrong if the signal is signed or has a factor or offset, because it is the unsigned raw range:
+
+```python
+Signal("Temp", size=8, is_signed=True, factor=0.5, values={0: "off", 1: "on"})   # range -64..63.5
+# after xls export and import: 0..255
+```
+
+A range that was set by hand, like 0..3, is lost too. The wrong range then goes into the next export, for example into a dbc file.
+
+**What changes**
+
+- If the sheet has no range for a signal, the import computes it from size, sign, factor and offset.
+- If a signal with a value table has another range, the export adds the columns `signal.min` and `signal.max`, in the same way as #1120 does for the sign and the offset. Files without such signals don't get the columns.
+- If a sheet has a range in the first row of a signal and the values in the next rows, xlsx keeps this range. Before, the maximum was overwritten.
+
+**Tests**
+
+New tests make round trips in both formats, with the values in rows and in one cell, and check when the columns are added. They fail without the change. The whole test suite passes on Python 3.12, and mypy passes.
+
+Assisted by Claude Code
